@@ -60,6 +60,13 @@
 32. اسکرین‌شات‌های جشنواره: در حالت `--shots` پیش از اجرای طولانی گرفته می‌شوند (CI ۴۲۰ ثانیه وقت دارد و قبلاً پیش از مرحلهٔ ۵۱ و نوروز قطع می‌شد): `festival_1_menu`، `festival_2_boss51`، `festival_3_bees` (یدک: `festival_3b_icicles`)، `festival_4_nowruz` (با `daily_date_override` = 2027-03-21)، `festival_5_balloon`، `festival_6_swim`، `festival_7_meteor` در آرتیفکت `screenshots`.
 نکته: خطای «economy: daily gift not given» فقط در اجرای اسکرین‌شات (ساعت واقعی) از پیش از این دور هست (ران ۱۶۰ هم داشت)؛ تست هدلس CI سبز است.
 
+**کارهای ۲۰ دسامبر ۲۰۲۶ (دور پایانی انتشار؛ جزئیات در `docs/RELEASE_REPORT.md`):**
+33. انتخاب درایور: `store_config.cfg` خالی در ریشه (در `include_filter` خروجی) و `scripts/store/drivers.gd`؛ کانفیگ خالی یا بدون افزونه ← درایور فیک. درایور واقعی پولکی/ادیوری نوشته نشد (نیاز به gradle، AAR و INTERNET). تست `_driver_config_checks`: «DRIVER CONFIG CHECKS OK».
+34. اسکرین‌شات‌های تازه در حالت `--shots`: `store_world1` (مرحلهٔ ۳) و `store_shop`.
+35. `docs/store/` با `.gdignore`: آیکون ۵۱۲، سرصفحهٔ ۱۰۰۰×۴۰۰، ۸ اسکرین‌شات JPG زیر ۱ مگابایت.
+36. `docs/FESTIVAL_SUBMISSION.md` نهایی (جای خالی [تصمیم مالک])، `docs/TRAILER_SHOTS.md`، `docs/PHONE_TEST.md`، `docs/RELEASE_REPORT.md`.
+37. اجرای CI ۱۶۶: APK ریلیز ۶۴٬۸۴۵٬۸۷۷ بایت، گواهی `aa8e38d3…b10f`، دیباگ ۶۷٬۴۷۵٬۴۶۸ بایت.
+
 **بعد از جشنواره:** پولکی برای خرید (با همان `purchase`/`consume`/`owned_skus`/`price_of`) و ادیوری فقط تبلیغ جایزه‌ای؛ نیاز به مجوز INTERNET، بیلد گریدل و خروجی AAB؛ کلیدها از Secrets؛ راهنما `docs/PAYMENT_ACTIVATION_FA.md`. یادداشت برای مالک: دو پک ۱۵تایی (۳۰ بلیت، ۳۸٬۰۰۰ تومان) هنوز ارزان‌تر از نسخهٔ کامل (۴۹٬۰۰۰) همهٔ دنیاها را باز می‌کند.
 
 ## English
@@ -72,7 +79,7 @@ See the HANDOFF PROMPT below — it is self-contained.
 
 You are continuing development of the Android platformer «معمولیِ دونده» (Naghi runner), a Godot 4.3-stable game (GL Compatibility renderer). Config version 1.0.0 / versionCode 19 (set by the owner on 2026-12-19; change it only when the owner asks).
 
-- Repo: GitHub `Aboumansour111/naghi-platformer`, branch `main`. Last handed-off commit: f79f76f982c0ecdbe872067bb1399fa5116074d2. Check the latest sha on main before starting.
+- Repo: GitHub `Aboumansour111/naghi-platformer`, branch `main`. Last handed-off: see the newest commit on main (this file is updated in the last commit of each round). Check the latest sha on main before starting.
 - Build/test: Godot 4.3 stable. Import once with `godot --headless --path . --import`. Smoke test: `godot --headless --path . -- --smoke` (full; long) or `--smoke --only=N` (N = level id 1..51; 0 = movement checks; 98 = order/economy checks; 99 = shop + wardrobe + clock guard + restore checks) or `--smoke --part=checks` (everything but the bot playthroughs, ~15 min). Prints `SMOKE OK` / `SMOKE ONLY … OK` or a failure. Screenshots need a real renderer: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -- --shots=$PWD/shots`.
 - CI: `.github/workflows/build.yml` (headless smoke, xvfb screenshots uploaded as artifact `screenshots`, debug APK artifact `naghi-1.0.0-debug-apk`; release APK only with secrets). A run takes ~40–60 minutes.
 - Code map: `scripts/level.gd` (base level; world intro card call at level start), `scripts/levelN.gd` (51 levels), `scripts/player.gd`, `scripts/hud.gd` (HUD; touch buttons placed by `BTN_BASE` / `btn_centre()` / `_place_btn()` from the size + left-handed settings; pause menu; victory + record badge; first-play tutorial), `scripts/game.gd` (autoload: save, economy, settings incl. `btn_size`, `left_handed`, `vibrate_on`, `music_vol`, `sfx_vol`, `open_settings()`; clock guard `last_seen`/`clock_back()`/`note_today()`; `restore_purchases()`; `story_seen`, `intro_seen`), `scripts/story.gd` (opening comic `COMIC`, world lines `WORLD_LINES`, `show_comic()`, `world_card()`), `scripts/outfits.gd` (wardrobe; recolour shader; `HatOverlay` draws painted hat PNGs `assets/sprites/hat_<id>.png` using `PAINTED` [width, bottom y, x offset] with per-pose anchors `HEAD`/`TILT`; the space helmet stays code-drawn glass), `scripts/bg_tex.gd` (backgrounds and comic panels are `.webp` imported as Image and turned into textures), `scripts/world_look.gd`, `scripts/store/fake_store.gd` + `fake_ads.gd` (fake drivers; a real driver must implement `purchase(sku, done)`, `consume(sku, done)`, `owned_skus()` and `price_of(sku)`), `tests/smoke.gd`.
