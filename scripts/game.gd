@@ -461,7 +461,9 @@ func buy_tickets(sku: String, done: Callable) -> void:
 	if not TICKET_PACKS.has(sku):
 		done.call("unavailable")
 		return
+	_hold_app_open(true)   # v1.1: no app-open ad when coming back from Bazaar's payment screen
 	store.purchase(sku, func(r: String):
+		_hold_app_open(false)
 		if r == "":
 			tickets += int(TICKET_PACKS[sku][0])
 			_save()   # v1.0: tickets saved first, then the pack is consumed (a crash in between loses nothing)
@@ -609,7 +611,9 @@ func buy_full_version(done: Callable) -> void:
 	if full_version:
 		done.call("owned")
 		return
+	_hold_app_open(true)
 	store.purchase(FULL_SKU, func(r: String):
+		_hold_app_open(false)
 		if r == "":
 			full_version = true
 			tickets += FULL_BONUS_TICKETS   # v0.13: + 10 tickets (+ the champion outfit, + no interstitials)
@@ -653,7 +657,20 @@ var banner_wanted := false
 
 
 func app_open_allowed() -> bool:
-	return not full_version and sessions > 1
+	return not full_version and sessions > 1 and _app_open_hold == 0
+
+
+## Off while Bazaar's payment screen is open; back 3 s after the purchase answered (the game is running again).
+var _app_open_hold := 0
+func _hold_app_open(on: bool) -> void:
+	if on:
+		_app_open_hold += 1
+		_apply_ad_rules()
+		return
+	if is_inside_tree():
+		await get_tree().create_timer(3.0, true).timeout
+	_app_open_hold = maxi(0, _app_open_hold - 1)
+	_apply_ad_rules()
 
 
 func banner_allowed() -> bool:

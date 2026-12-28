@@ -5796,6 +5796,7 @@ func _ad_rule_checks() -> void:
 	Game.screenshot_mode = false
 	Game.full_version = false
 	Game.sessions = 3
+	Game._app_open_hold = 0
 	Game.banner_wanted = false
 	Game.set_banner_wanted(true)
 	_check(Game.ads.banner_on and Game.ads.app_open_on, "ads: banner / app-open off on the menu for a free player")
@@ -5814,6 +5815,10 @@ func _ad_rule_checks() -> void:
 	Game.screenshot_mode = false
 	Game.set_banner_wanted(false)
 	_check(not Game.ads.banner_on and Game.ads.app_open_on, "ads: banner outside the menu")
+	Game._hold_app_open(true)
+	_check(not Game.ads.app_open_on, "ads: app-open while Bazaar's payment screen is open")
+	Game._app_open_hold = 0
+	Game._apply_ad_rules()
 	Game.full_version = keep[0]
 	Game.sessions = keep[1]
 	Game.screenshot_mode = keep[3]

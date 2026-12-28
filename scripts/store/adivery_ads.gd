@@ -93,6 +93,7 @@ func show_rewarded(done: Callable) -> void:
 	_rewarded_seq += 1
 	_rewarded_shown = false
 	var seq := _rewarded_seq
+	_mute_app_open()
 	_s.show_ad(rewarded_id)
 	await _timer(SHOW_TIMEOUT_S)
 	if seq == _rewarded_seq and _rewarded_done != null and not _rewarded_shown:
@@ -113,6 +114,7 @@ func _finish_rewarded(r: String) -> void:
 	var d: Callable = _rewarded_done
 	_rewarded_done = null
 	_rewarded_seq += 1
+	_unmute_app_open()
 	d.call(r)
 
 
@@ -126,6 +128,7 @@ func show_interstitial(done: Callable) -> void:
 	_inter_seq += 1
 	_inter_shown = false
 	var seq := _inter_seq
+	_mute_app_open()
 	_s.show_ad(interstitial_id)
 	await _timer(SHOW_TIMEOUT_S)
 	if seq == _inter_seq and _inter_done != null and not _inter_shown:
@@ -146,14 +149,31 @@ func _finish_inter(r: String) -> void:
 	var d: Callable = _inter_done
 	_inter_done = null
 	_inter_seq += 1
+	_unmute_app_open()
 	d.call(r)
+
+
+## A full-screen ad sends the game to the background for longer than 5 s; without this the plugin would show
+## an app-open ad right after it. Off while the ad is open, back on 3 s after the game is running again.
+var _mute := 0
+func _mute_app_open() -> void:
+	_mute += 1
+	if _s != null and app_open_id != "":
+		_s.set_show_on_resume(false)
+
+
+func _unmute_app_open() -> void:
+	await _timer(3.0)
+	_mute = maxi(0, _mute - 1)
+	if _s != null and app_open_id != "":
+		_s.set_show_on_resume(app_open_on and _mute == 0)
 
 
 ## App-open ad: the plugin shows it when the game comes back after more than 5 s in the background.
 func set_app_open_enabled(on: bool) -> void:
 	app_open_on = on and app_open_id != ""
 	if _s != null and app_open_id != "":
-		_s.set_show_on_resume(app_open_on)
+		_s.set_show_on_resume(app_open_on and _mute == 0)
 
 
 ## Banner (320 x 50 dp, bottom centre). Made on first use, then only shown / hidden.
