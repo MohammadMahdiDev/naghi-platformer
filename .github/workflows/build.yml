@@ -98,6 +98,20 @@ jobs:
           chmod +x android/build/gradlew
           ls android/build
 
+      # The prebuilt Adivery AAR showed ads from Godot's render thread and closed the app; rebuild it from
+      # plugin_src (UI-thread fix, see plugin_src/README.md) and use it for both exports.
+      - name: Build Adivery plugin AAR
+        run: |
+          set -e
+          cd plugin_src/godotadivery
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          chmod +x gradlew
+          ./gradlew --no-daemon -q :app:assembleDebug :app:assembleRelease
+          ls -l app/build/outputs/aar
+          cp app/build/outputs/aar/GodotAdivery-debug.aar "$GITHUB_WORKSPACE/addons/adivery/bin/GodotAdivery-debug.aar"
+          cp app/build/outputs/aar/GodotAdivery-release.aar "$GITHUB_WORKSPACE/addons/adivery/bin/GodotAdivery-release.aar"
+          ls -l "$GITHUB_WORKSPACE/addons/adivery/bin"
+
       - name: Debug keystore + editor settings
         run: |
           keytool -genkeypair -v -keystore $HOME/debug.keystore -storepass android -keypass android \

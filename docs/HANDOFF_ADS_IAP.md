@@ -13,6 +13,7 @@
 | 171 | `b4d1f1d` | `gradle_build/compress_native_libraries=true` | superseded by 173 (same fix included) |
 | 172 | `1eb1091` | no app-open ad right after a full-screen ad or the payment screen | cancelled (superseded by 173) |
 | 173 | `f59720d` | Poolakey: a consume asked while disconnected runs after reconnect | ✅ success (run id 52253787871). Smoke OK. Artifacts: `naghi-1.1.0-release-apk` (zip 62,800,315 B; APK `naghi-1.1.0-release.apk` 63,264,491 B), `naghi-1.1.0-debug-apk` (zip 70,478,456 B; APK `naghi-1.1.0-debug.apk` 71,135,721 B), `screenshots`. Size fix confirmed: release is below 1.0.0 (64,845,877 B). Not tested on a phone. |
+| 174 | (this push) | Owner test on a phone (1.1.0 release from run 173): Bazaar purchases OK, banner shows; **tapping "watch an ad" (rewarded) closes the app**. Cause (most likely, no logcat): the prebuilt AAR calls `Adivery.showAd` on Godot's render thread (no Looper). Fix: `plugin_src/godotadivery` (upstream source) with `show_ad`, `request_rewarded_ad`, `prepare_interstitial_ad` on the UI thread + try/catch; new CI step "Build Adivery plugin AAR" rebuilds both AARs before export | starts on push |
 
 Check: `GET https://api.github.com/repos/MohammadMahdiDev/naghi-platformer/actions/runs?branch=ads-iap`
 
@@ -26,6 +27,7 @@ Check: `GET https://api.github.com/repos/MohammadMahdiDev/naghi-platformer/actio
 7. **Docs:** `docs/PAYMENT_ACTIVATION_FA.md` (owner guide), README, `docs/HANDOFF_NAGHI.md` items 38–41.
 
 ## مانده / Left
+0. Run 174: confirm the AAR step and both exports are green, then the owner re-tests the rewarded and interstitial ads on a phone (if it still closes, a `adb logcat` excerpt with `GodotAdivery`/`AndroidRuntime` is needed).
 1. Confirm run 171 is green and the APK size is back near 1.0.0 (64,845,877 B release); classes.dex grows ~2.6 MB (Adivery SDK + Kotlin + OkHttp + Sentry, Poolakey).
 2. If the gradle export fails: read the "Export Android debug APK" log, fix (max ~4 attempts per failure).
 3. Owner: switch off test mode for the app and all 4 placements in the Adivery panel before release; test purchase + ads on a real phone (agents never did).
