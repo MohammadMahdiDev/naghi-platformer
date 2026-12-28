@@ -8,8 +8,9 @@
 ## وضعیت CI / CI status
 | Run | Commit (ads-iap) | What | Result |
 |-----|------------------|------|--------|
-| 169 | `9029501` | first full run (gradle export, RSA filled, App ID empty) | in progress at the time of writing |
-| next | (this push) | Adivery App ID filled + this file | will start on push |
+| 169 | `9029501` | first full run (gradle export, RSA filled, App ID empty) | ✅ success. Smoke OK, gradle export OK, both plugins in the manifest (`plugin.v2.GodotAdivery`, `plugin.v2.GodotPoolakey`), versionCode 20 / 1.1.0, minSdk 24, permissions INTERNET, ACCESS_NETWORK_STATE, VIBRATE, PAY_THROUGH_BAZAAR, AD_ID. **But APK too big:** release 148,982,319 B, debug 161,899,645 B (native libs stored uncompressed by the gradle template: 125 MB). |
+| 170 | `c275780` | App ID filled + handoff | cancelled (superseded by the size fix) |
+| 171 | (this push) | `gradle_build/compress_native_libraries=true` | will start on push; expected release ≈ 67–70 MB (1.0.0 was 64,845,877 B) |
 
 Check: `GET https://api.github.com/repos/MohammadMahdiDev/naghi-platformer/actions/runs?branch=ads-iap`
 
@@ -23,7 +24,7 @@ Check: `GET https://api.github.com/repos/MohammadMahdiDev/naghi-platformer/actio
 7. **Docs:** `docs/PAYMENT_ACTIVATION_FA.md` (owner guide), README, `docs/HANDOFF_NAGHI.md` items 38–41.
 
 ## مانده / Left
-1. CI green with the gradle export (debug + release), report APK sizes (1.0.0 release was 64,845,877 bytes).
+1. Confirm run 171 is green and the APK size is back near 1.0.0 (64,845,877 B release); classes.dex grows ~2.6 MB (Adivery SDK + Kotlin + OkHttp + Sentry, Poolakey).
 2. If the gradle export fails: read the "Export Android debug APK" log, fix (max ~4 attempts per failure).
 3. Owner: switch off test mode for the app and all 4 placements in the Adivery panel before release; test purchase + ads on a real phone (agents never did).
 
