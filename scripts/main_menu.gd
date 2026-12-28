@@ -168,6 +168,7 @@ func _ready() -> void:
 		if eidi:
 			Game.play_sfx("powerup", 0.0, -4.0)
 
+	_update_banner()   # v1.1: the ad banner belongs to the menu and its level select only
 	if Game.pending_world >= 0:   # Phase B: a "next level" in a locked world lands on that world's page
 		call_deferred("open_level_select")
 	Game.play_music(true)
@@ -222,12 +223,39 @@ func _layout() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_banner_t += delta
+	if _banner_t >= 0.25:
+		_banner_t = 0.0
+		_update_banner()
 	_hero.scale = Vector2(1.0 + sin(_t * 3.0) * 0.015, 1.0 - sin(_t * 3.0) * 0.015)
 	if _title and _t > 0.6:   # slow, small sway of the title after its pop-in
 		_title.rotation = sin(_t * 1.3) * 0.015
 	if _play_btn and not _play_btn.is_pressed():   # gentle "press me" pulse
 		var k := 1.0 + 0.035 * sin(_t * 4.0)
 		_play_btn.scale = Vector2(k, k)
+
+
+## v1.1: the ad banner shows while the menu or its level select is on screen, and hides while a panel
+## (shop, about, daily challenge, settings, comic) covers it; Game adds the full-version / screenshot rules.
+var _banner_t := 0.0
+const BANNER_COVERS := ["ShopPanel", "AboutPanel", "DailyPanel"]
+
+
+func _update_banner() -> void:
+	var covered := false
+	for n in BANNER_COVERS:
+		if find_child(n, true, false) != null:
+			covered = true
+	var root := get_tree().root if is_inside_tree() else null
+	if root != null and root.get_child_count() > 0:
+		for c in root.get_children():
+			if c != Game and c != get_tree().current_scene and c is CanvasLayer:
+				covered = true   # settings window, opening comic, world card
+	Game.set_banner_wanted(not covered)
+
+
+func _exit_tree() -> void:
+	Game.set_banner_wanted(false)
 
 
 const ABOUT_TEXT := """موسیقی: آهنگ ورزشی و شاد که مخصوص همین بازی ساخته شده (۱۴۴ ضرب، ر ماژور)؛ بدون استفاده از ضبط یا ملودی کس دیگر.

@@ -1,7 +1,9 @@
 extends RefCounted
-## v1.0: picks the store and ad drivers. The real Poolakey / Adivery drivers need their Android plugins
-## (gradle build + INTERNET), which are NOT in this build. Until the owner fills store_config.cfg AND the
-## plugin singleton is present, the fake drivers stay. Interstitials stay off (Game.INTERSTITIAL_ENABLED).
+## v1.1: picks the store and ad drivers. The real drivers are Cafe Bazaar Poolakey (scripts/store/poolakey_store.gd,
+## plugin addons/poolakey, singleton "GodotPoolakey") and Adivery (scripts/store/adivery_ads.gd, plugin
+## addons/adivery, singleton "GodotAdivery"). A real driver is used only when the owner filled store_config.cfg
+## AND the plugin singleton is present (gradle-built Android APK). Anything else (empty value, desktop, headless
+## smoke test, plain template) keeps the fake drivers exactly as in 1.0 (release build: "unavailable").
 
 const CONFIG_PATH := "res://store_config.cfg"
 const POOLAKEY_SINGLETON := "GodotPoolakey"
@@ -12,41 +14,46 @@ const ADIVERY_SINGLETON := "GodotAdivery"
 static func read_config(path: String = CONFIG_PATH) -> Dictionary:
 	var c := ConfigFile.new()
 	var ok := c.load(path) == OK
-	return {
-		"rsa": str(c.get_value("bazaar", "rsa_public_key", "")).strip_edges() if ok else "",
-		"ad_app": str(c.get_value("adivery", "app_id", "")).strip_edges() if ok else "",
-		"ad_rewarded": str(c.get_value("adivery", "rewarded_placement_id", "")).strip_edges() if ok else "",
-	}
+	var out := {}
+	for k in [["rsa", "bazaar", "rsa_public_key"], ["ad_app", "adivery", "app_id"],
+			["ad_rewarded", "adivery", "rewarded_placement_id"], ["ad_interstitial", "adivery", "interstitial_placement_id"],
+			["ad_app_open", "adivery", "app_open_placement_id"], ["ad_banner", "adivery", "banner_placement_id"]]:
+		out[k[0]] = str(c.get_value(k[1], k[2], "")).strip_edges() if ok else ""
+	return out
 
 
 ## Why the real store driver is (not) used: "empty_config", "no_plugin" or "ready".
-static func store_state(cfg: Dictionary) -> String:
+static func store_state(cfg: Dictionary, has_plugin := Engine.has_singleton(POOLAKEY_SINGLETON)) -> String:
 	if str(cfg.get("rsa", "")) == "":
 		return "empty_config"
-	if not Engine.has_singleton(POOLAKEY_SINGLETON):
+	if not has_plugin:
 		return "no_plugin"
 	return "ready"
 
 
-static func ads_state(cfg: Dictionary) -> String:
+## The ads need the App ID and the rewarded placement; interstitial / app-open / banner are each optional
+## (an empty placement just turns that ad type off).
+static func ads_state(cfg: Dictionary, has_plugin := Engine.has_singleton(ADIVERY_SINGLETON)) -> String:
 	if str(cfg.get("ad_app", "")) == "" or str(cfg.get("ad_rewarded", "")) == "":
 		return "empty_config"
-	if not Engine.has_singleton(ADIVERY_SINGLETON):
+	if not has_plugin:
 		return "no_plugin"
 	return "ready"
 
 
-## The store driver for this build. Only the fake exists for 1.0, so "ready" still falls back to it
-## with a warning until the plugin round adds poolakey_store.gd with the same four functions.
 static func make_store(cfg: Dictionary):
 	var st := store_state(cfg)
+	if st == "ready":
+		return preload("res://scripts/store/poolakey_store.gd").new(str(cfg.rsa))
 	if st != "empty_config":
-		push_warning("store config filled but real driver not in this build (%s); fake store kept" % st)
+		push_warning("store config filled but Poolakey plugin missing (%s); fake store kept" % st)
 	return preload("res://scripts/store/fake_store.gd").new()
 
 
 static func make_ads(cfg: Dictionary):
 	var st := ads_state(cfg)
+	if st == "ready":
+		return preload("res://scripts/store/adivery_ads.gd").new(cfg)
 	if st != "empty_config":
-		push_warning("ad config filled but real driver not in this build (%s); fake ads kept" % st)
+		push_warning("ad config filled but Adivery plugin missing (%s); fake ads kept" % st)
 	return preload("res://scripts/store/fake_ads.gd").new()
