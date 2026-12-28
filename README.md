@@ -1,6 +1,6 @@
 # معمولیِ دونده — Mamooli-ye Davandeh (Godot 4 platformer)
 
-v1.0.0 (versionCode 19) — a painted-style 2D platformer for Android with **51 levels** in twelve worlds (۵۱ مرحله در ۱۲ دنیا), each
+v1.1.0 (versionCode 20) — a painted-style 2D platformer for Android with **51 levels** in twelve worlds (۵۱ مرحله در ۱۲ دنیا), each
 unlocked by finishing the one before:
 1. «روستا» green village — geese, sheep springs, tea power-up
 2. «شالیزار» rice paddies — golden coin bricks, secret blocks, sticky mud
@@ -28,17 +28,28 @@ unlocked by finishing the one before:
 Level design notes, sources and the bot measurements per level: `docs/LEVEL_DESIGN.md`.
 
 - Engine: Godot 4.3 (GDScript), GL Compatibility, physics interpolation on (60 ticks).
-- Package `ir.mamooli.naghi`, offline, no ads, only the VIBRATE permission.
+- Package `ir.mamooli.naghi`. v1.1: Adivery ads (rewarded, interstitial, app-open, banner on the menu) and Cafe
+  Bazaar in-app billing (Poolakey); permissions VIBRATE, INTERNET, ACCESS_NETWORK_STATE (+ what the SDKs merge in);
+  gradle build, minSdk 24 (Android 7.0+). Owner inputs: `docs/PAYMENT_ACTIVATION_FA.md`.
 - CI: `.github/workflows/build.yml` imports the project, runs a headless smoke test,
   renders screenshots under xvfb, and exports a signed **debug** APK (artifact
-  `naghi-1.0.0-debug-apk`). With release secrets set it also exports a **release** APK
-  (artifact `naghi-1.0.0-release-apk`), see below.
+  `naghi-1.1.0-debug-apk`). With release secrets set it also exports a **release** APK
+  (artifact `naghi-1.1.0-release-apk`), see below. Since v1.1 the export is a **gradle build**: CI installs SDK
+  platform 34, build-tools 34.0.0, NDK 23.2.8568313 and the Godot 4.3 Android build template
+  (`android_source.zip` into `android/build`, not committed).
 - Settings: music on/off and sound effects on/off (main menu and pause menu), saved in
   `user://progress.cfg` together with progress and best results.
 - Debug: long-press the pause button (≥ 0.8 s) to toggle an FPS / frame-time overlay.
 
-Coin shop (v0.8, main menu «فروشگاه»): spends only the coins collected in the game (a level adds the coins
-above its old record): extra heart, extra tea, blue singlet. No real money, no in-app purchase, no payment SDK.
+Shop (main menu «فروشگاه»): consumables and outfits cost tickets earned in the game (coins are score only).
+Real money (v1.1): the full version and two ticket packs through Cafe Bazaar (`scripts/store/poolakey_store.gd`,
+vendored plugin `addons/poolakey`); ads through Adivery (`scripts/store/adivery_ads.gd`, vendored plugin
+`addons/adivery`). `scripts/store/drivers.gd` uses a real driver only when `store_config.cfg` is filled AND the
+plugin is in the build; otherwise the fake drivers (`fake_store.gd`, `fake_ads.gd`) run, e.g. in the headless test.
+Full-version owners see no interstitial, app-open or banner ads.
+
+Vendored plugins (MIT, licences in their folders): `addons/adivery` = DexterFstone/godot-adivery v4.2.2.dev1,
+`addons/poolakey` = DexterFstone/godot-poolakey v4.2.3 (see `VENDORED.md` in each).
 
 Local run: open the folder in Godot 4.3 and press F5.
 Smoke test: `godot --headless --path . -- --smoke` (all 28 levels, ~16 min on arm64);
@@ -59,7 +70,7 @@ Create your own keystore once and keep it safe (losing it means you can never up
 Then in GitHub → Settings → Secrets and variables → Actions add:
 `RELEASE_KEYSTORE_BASE64` (output of `base64 -w0 naghi-release.keystore`),
 `RELEASE_KEYSTORE_USER` (`naghi`), `RELEASE_KEYSTORE_PASSWORD`.
-The next push builds `naghi-1.0.0-release.apk` signed with it. Never commit the keystore.
+The next push builds `naghi-1.1.0-release.apk` signed with it. Never commit the keystore.
 
 ## Local build (when GitHub Actions cannot run)
 Since 2026-12-10 the Actions jobs fail before starting ("recent account payments have failed or your
