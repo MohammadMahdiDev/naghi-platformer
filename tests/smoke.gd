@@ -5747,12 +5747,14 @@ func _btn_text(root: Node, nm: String) -> String:
 func _driver_config_checks() -> void:
 	var D = preload("res://scripts/store/drivers.gd")
 	var shipped: Dictionary = D.read_config()
-	# v1.1: the repo config carries the owner's Adivery placements and the Bazaar RSA key; the Adivery App ID is
-	# still empty, so the ads stay fake until the owner pastes it
+	# v1.1: the repo config carries every owner value (2026-12-28): Bazaar RSA key, Adivery App ID + 4 placements
 	_check(shipped.ad_rewarded == "5279c38d-c713-49d3-bc5d-5fdcf7c7b478" and shipped.ad_interstitial == "52b3a40d-f6a5-43c6-aef4-89436998ab27" and shipped.ad_app_open == "58e6f1e6-1604-4f76-9fa2-bab1c975ce84" and shipped.ad_banner == "674233ad-a7ba-4fc3-9ead-60a6bf65cc67", "drivers: Adivery placements in store_config.cfg wrong: %s" % str(shipped))
 	_check(str(shipped.rsa).begins_with("MIHNMA0GCSqGSIb3DQEB") and str(shipped.rsa).ends_with("ECAwEAAQ==") and Marshalls.base64_to_raw(str(shipped.rsa)).size() == 208 and not " " in str(shipped.rsa), "drivers: Bazaar RSA key in store_config.cfg wrong")
-	_check(shipped.ad_app == "", "drivers: Adivery App ID filled without the owner")
-	_check(D.ads_state(shipped) == "empty_config" and D.ads_state(shipped, true) == "empty_config", "drivers: ads with an empty App ID must stay fake")
+	_check(shipped.ad_app == "535c7add-d78d-4192-96c0-cc218ff6339c", "drivers: Adivery App ID in store_config.cfg wrong")
+	_check(D.ads_state(shipped) == "no_plugin" and D.ads_state(shipped, true) == "ready", "drivers: ads state with the full config: %s" % D.ads_state(shipped))
+	var no_app := shipped.duplicate()
+	no_app.ad_app = ""
+	_check(D.ads_state(no_app, true) == "empty_config", "drivers: ads with an empty App ID must stay fake")
 	# headless / desktop: no plugin singleton, so the filled RSA key still gives the fake store
 	_check(not Engine.has_singleton(D.POOLAKEY_SINGLETON) and not Engine.has_singleton(D.ADIVERY_SINGLETON), "drivers: plugin singleton in a headless run?")
 	_check(D.store_state(shipped) == "no_plugin" and D.store_state(shipped, true) == "ready", "drivers: store state with the RSA key: %s" % D.store_state(shipped))
