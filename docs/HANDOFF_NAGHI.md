@@ -67,6 +67,12 @@
 36. `docs/FESTIVAL_SUBMISSION.md` نهایی (جای خالی [تصمیم مالک])، `docs/TRAILER_SHOTS.md`، `docs/PHONE_TEST.md`، `docs/RELEASE_REPORT.md`.
 37. اجرای CI ۱۶۶: APK ریلیز ۶۴٬۸۴۵٬۸۷۷ بایت، گواهی `aa8e38d3…b10f`، دیباگ ۶۷٬۴۷۵٬۴۶۸ بایت.
 
+**کارهای ۲۸ دسامبر ۲۰۲۶ (نسخهٔ 1.1.0 / versionCode 20، شاخهٔ `ads-iap`، با دستور مالک: بیشترین درآمد):**
+38. ادیوری واقعی: افزونهٔ `addons/adivery` (DexterFstone/godot-adivery v4.2.2.dev1، MIT؛ فقط وابستگی به SDK 4.9.0 هم‌خوان با AAR) و `scripts/store/adivery_ads.gd` مستقیم با سینگلتون `GodotAdivery`: جایزه‌ای (جایزه فقط با `is_rewarded`)، میان‌صفحه‌ای (`INTERSTITIAL_ENABLED = true` با همهٔ قانون‌های قبلی)، بازشدن برنامه (بازگشت بعد از ۵ ثانیه؛ نه اولین اجرا، نه نسخهٔ کامل)، بنر ۳۲۰×۵۰ پایین وسط فقط در منو و انتخاب مرحله (پنهان زیر پنل‌ها و در بازی، هرگز برای نسخهٔ کامل؛ `Game.banner_allowed()`، `Game.app_open_allowed()`، `Game.banner_reserve()` برای جای نقطه‌های انتخاب مرحله).
+39. پولکی واقعی: افزونهٔ `addons/poolakey` (DexterFstone/godot-poolakey v4.2.3، MIT؛ نسخهٔ v4.5 برای گودو 4.5 است و روی 4.3 اجرا نمی‌شود) و `scripts/store/poolakey_store.gd`: `purchase`/`consume`/`owned_skus`/`price_of` (قیمت از SkuDetails بازار)؛ بازیابی نسخهٔ کامل بعد از جواب بازار؛ پک پرداخت‌شده‌ای که بلیتش داده نشده (`Game.recover_pack`) یک بار داده و مصرف می‌شود (توکن‌های داده‌شده در `user://iap_granted.cfg`).
+40. `store_config.cfg`: همهٔ مقدارهای مالک پر شد (۲۰۲۶-۱۲-۲۸): کلید RSA بازار، App ID ادیوری و چهار جایگاه؛ محصولات بازار `full_version`، `tickets_5`، `tickets_15`. وضعیت جاری این کار: `docs/HANDOFF_ADS_IAP.md`. `drivers.gd`: درایور واقعی فقط با مقدار پر **و** سینگلتون افزونه؛ تست `DRIVER CONFIG CHECKS` و `AD RULE CHECKS`.
+41. `export_presets.cfg`: gradle، minSdk 24 (AAR ادیوری minSdk 24 دارد)، INTERNET و ACCESS_NETWORK_STATE، 1.1.0 / 20. CI: SDK 34، build-tools 34.0.0، NDK 23.2.8568313 و `android_source.zip` در `android/build` (در مخزن نیست). راهنمای مالک: `docs/PAYMENT_ACTIVATION_FA.md`.
+
 **بعد از جشنواره:** پولکی برای خرید (با همان `purchase`/`consume`/`owned_skus`/`price_of`) و ادیوری فقط تبلیغ جایزه‌ای؛ نیاز به مجوز INTERNET، بیلد گریدل و خروجی AAB؛ کلیدها از Secrets؛ راهنما `docs/PAYMENT_ACTIVATION_FA.md`. یادداشت برای مالک: دو پک ۱۵تایی (۳۰ بلیت، ۳۸٬۰۰۰ تومان) هنوز ارزان‌تر از نسخهٔ کامل (۴۹٬۰۰۰) همهٔ دنیاها را باز می‌کند.
 
 ## English

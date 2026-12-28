@@ -97,7 +97,7 @@ const LOGIN_RARE_ITEM := "hat_crown"            # + day 7
 const STAR_MILESTONES := [25, 50, 80, 120, 153] # each opens an outfit (scripts/outfits.gd "stars")
 const AD_DAY_CAP := 8                           # every rewarded ad of a day together
 const AD_ITEM_ADS := 3
-const INTERSTITIAL_ENABLED := false             # off until the owner turns it on
+const INTERSTITIAL_ENABLED := true              # v1.1: on by the owner's ruling (2026-12-28); rules below unchanged
 const INTERSTITIAL_EVERY := 3                   # only after every 3rd level completion
 const INTERSTITIAL_GAP_S := 180.0
 const TICKET_PACKS := {"tickets_5": [5, 9000], "tickets_15": [15, 19000]}   # v1.0: the 40 pack is gone (27 tickets open every paid world)
@@ -167,6 +167,7 @@ func _ready() -> void:
 	restore_purchases()
 	sessions += 1   # v0.13: no interstitial in the first session
 	_save()
+	_apply_ad_rules()   # v1.1: app-open ad (not in the first session, not for full-version owners)
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = -9.0
 	add_child(music_player)
@@ -460,7 +461,9 @@ func buy_tickets(sku: String, done: Callable) -> void:
 	if not TICKET_PACKS.has(sku):
 		done.call("unavailable")
 		return
+	_hold_app_open(true)   # v1.1: no app-open ad when coming back from Bazaar's payment screen
 	store.purchase(sku, func(r: String):
+		_hold_app_open(false)
 		if r == "":
 			tickets += int(TICKET_PACKS[sku][0])
 			_save()   # v1.0: tickets saved first, then the pack is consumed (a crash in between loses nothing)
@@ -608,11 +611,16 @@ func buy_full_version(done: Callable) -> void:
 	if full_version:
 		done.call("owned")
 		return
+	_hold_app_open(true)
 	store.purchase(FULL_SKU, func(r: String):
+		_hold_app_open(false)
 		if r == "":
 			full_version = true
 			tickets += FULL_BONUS_TICKETS   # v0.13: + 10 tickets (+ the champion outfit, + no interstitials)
 			_save()
+		elif r == "owned":
+			restore_purchases()   # v1.1: Bazaar says this account already owns it: unlock (no bonus again)
+		_apply_ad_rules()   # v1.1: no banner / app-open ad for full-version owners
 		done.call(r))
 
 
@@ -625,8 +633,75 @@ func restore_purchases() -> bool:
 	if FULL_SKU in store.owned_skus():
 		full_version = true
 		_save()
+		_apply_ad_rules()
 		return true
 	return false
+
+
+## v1.1: a ticket pack Bazaar reports as paid but not consumed, whose tickets were never given (the game was
+## closed during the purchase): give its tickets now, save, then consume it (the real store driver calls this).
+func recover_pack(sku: String) -> void:
+	if not TICKET_PACKS.has(sku):
+		return
+	tickets += int(TICKET_PACKS[sku][0])
+	_save()
+	if store != null and store.has_method("consume"):
+		store.consume(sku, func(_c: String): pass)
+
+
+# --- v1.1 banner + app-open ad rules. The banner is wanted only while the main menu (with its level select)
+# is on screen and no panel covers it; never for full-version owners, never in screenshots. The app-open ad
+# (shown by the ad driver when the game comes back from the background) never in the first session and never
+# for full-version owners.
+var banner_wanted := false
+
+
+func app_open_allowed() -> bool:
+	return not full_version and sessions > 1 and _app_open_hold == 0
+
+
+## Off while Bazaar's payment screen is open; back 3 s after the purchase answered (the game is running again).
+var _app_open_hold := 0
+func _hold_app_open(on: bool) -> void:
+	if on:
+		_app_open_hold += 1
+		_apply_ad_rules()
+		return
+	if is_inside_tree():
+		await get_tree().create_timer(3.0, true).timeout
+	_app_open_hold = maxi(0, _app_open_hold - 1)
+	_apply_ad_rules()
+
+
+func banner_allowed() -> bool:
+	return banner_wanted and not full_version and not screenshot_mode
+
+
+func set_banner_wanted(on: bool) -> void:
+	if banner_wanted == on:
+		return
+	banner_wanted = on
+	_apply_ad_rules()
+
+
+func _apply_ad_rules() -> void:
+	if ads == null:
+		return
+	if ads.has_method("set_banner_visible"):
+		ads.set_banner_visible(banner_allowed())
+	if ads.has_method("set_app_open_enabled"):
+		ads.set_app_open_enabled(app_open_allowed())
+
+
+## v1.1: room (viewport px) the real banner takes at the bottom edge, so the level select can keep its dots
+## and medals above it. 0 with the fake driver (desktop, headless tests) or while no banner is shown.
+func banner_reserve() -> float:
+	if ads == null or not ads.has_method("banner_height_px") or not bool(ads.get("banner_on")):
+		return 0.0
+	var win_h := float(DisplayServer.window_get_size().y)
+	if win_h <= 0.0 or not is_inside_tree():
+		return 0.0
+	return float(ads.banner_height_px()) * get_viewport().get_visible_rect().size.y / win_h
 
 
 func _load_economy(cfg: ConfigFile) -> void:

@@ -2,12 +2,13 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, ads-iap]
   workflow_dispatch:
 
 env:
   GODOT_VERSION: "4.3"
   GODOT_RELEASE: "stable"
+  APP_VERSION: "1.1.0"
 
 jobs:
   android:
@@ -25,7 +26,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/godot-cache
-          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-v2
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-v3
 
       - name: Download Godot + Android templates
         if: steps.cache-godot.outputs.cache-hit != 'true'
@@ -37,7 +38,7 @@ jobs:
           unzip -q godot.zip && rm godot.zip
           mv Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64 godot
           curl -fsSL -o tpl.tpz $BASE/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz
-          unzip -q -j tpl.tpz templates/android_debug.apk templates/android_release.apk templates/version.txt -d templates
+          unzip -q -j tpl.tpz templates/android_debug.apk templates/android_release.apk templates/android_source.zip templates/version.txt -d templates
           rm tpl.tpz
           ls -la ~/godot-cache ~/godot-cache/templates
 
@@ -79,6 +80,38 @@ jobs:
             shots.log
           if-no-files-found: ignore
 
+      # v1.1: gradle build (Adivery + Poolakey Android plugins): SDK platform/build-tools/NDK of the Godot 4.3
+      # template (config.gradle: compileSdk 34, buildTools 34.0.0, ndk 23.2.8568313) and the android/build
+      # template from android_source.zip, exactly what "Project > Install Android Build Template" writes.
+      - name: Android SDK packages + Godot Android build template
+        run: |
+          set -e
+          SDKM=$(ls $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager 2>/dev/null || ls $ANDROID_SDK_ROOT/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" > /dev/null
+          ls $ANDROID_SDK_ROOT/build-tools $ANDROID_SDK_ROOT/ndk
+          rm -rf android
+          mkdir -p android/build
+          unzip -q ~/godot-cache/templates/android_source.zip -d android/build
+          echo "${GODOT_VERSION}.${GODOT_RELEASE}" > android/.build_version
+          touch android/build/.gdignore
+          chmod +x android/build/gradlew
+          ls android/build
+
+      # The prebuilt Adivery AAR showed ads from Godot's render thread and closed the app; rebuild it from
+      # plugin_src (UI-thread fix, see plugin_src/README.md) and use it for both exports.
+      - name: Build Adivery plugin AAR
+        run: |
+          set -e
+          cd plugin_src/godotadivery
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          chmod +x gradlew
+          ./gradlew --no-daemon -q :app:assembleDebug :app:assembleRelease
+          ls -l app/build/outputs/aar
+          cp app/build/outputs/aar/GodotAdivery-debug.aar "$GITHUB_WORKSPACE/addons/adivery/bin/GodotAdivery-debug.aar"
+          cp app/build/outputs/aar/GodotAdivery-release.aar "$GITHUB_WORKSPACE/addons/adivery/bin/GodotAdivery-release.aar"
+          ls -l "$GITHUB_WORKSPACE/addons/adivery/bin"
+
       - name: Debug keystore + editor settings
         run: |
           keytool -genkeypair -v -keystore $HOME/debug.keystore -storepass android -keypass android \
@@ -105,18 +138,20 @@ jobs:
         run: |
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/debug.keystore
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/naghi-1.0.0-debug.apk 2>&1 | tee export.log
-          test -f build/naghi-1.0.0-debug.apk
+          godot --headless --path . --export-debug "Android" build/naghi-${APP_VERSION}-debug.apk 2>&1 | tee export.log
+          test -f build/naghi-${APP_VERSION}-debug.apk
           ls -la build
           BT=$(ls -d $ANDROID_SDK_ROOT/build-tools/* | sort -V | tail -1)
-          $BT/aapt dump badging build/naghi-1.0.0-debug.apk | grep -E "package|uses-permission|launchable|sdkVersion" || true
-          $BT/apksigner verify --print-certs build/naghi-1.0.0-debug.apk | head -5
+          $BT/aapt dump badging build/naghi-${APP_VERSION}-debug.apk | grep -E "package|uses-permission|launchable|sdkVersion" || true
+          $BT/apksigner verify --print-certs build/naghi-${APP_VERSION}-debug.apk | head -5
+          stat -c 'APK size %s bytes %n' build/naghi-${APP_VERSION}-debug.apk
+          $BT/aapt dump xmltree build/naghi-${APP_VERSION}-debug.apk AndroidManifest.xml | grep -E "plugin.v2|minSdk|targetSdk" || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: naghi-1.0.0-debug-apk
-          path: build/naghi-1.0.0-debug.apk
+          name: naghi-${{ env.APP_VERSION }}-debug-apk
+          path: build/naghi-${{ env.APP_VERSION }}-debug.apk
 
       # Release APK (signed with YOUR keystore) when the repository has these secrets:
       #   RELEASE_KEYSTORE_BASE64  (base64 of the .keystore/.jks file)
@@ -134,15 +169,18 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/release.keystore
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KS_USER"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KS_PASS"
-          godot --headless --path . --export-release "Android" build/naghi-1.0.0-release.apk 2>&1 | tee export_release.log
-          test -f build/naghi-1.0.0-release.apk
+          godot --headless --path . --export-release "Android" build/naghi-${APP_VERSION}-release.apk 2>&1 | tee export_release.log
+          test -f build/naghi-${APP_VERSION}-release.apk
           BT=$(ls -d $ANDROID_SDK_ROOT/build-tools/* | sort -V | tail -1)
-          $BT/apksigner verify --print-certs build/naghi-1.0.0-release.apk | head -3
+          $BT/apksigner verify --print-certs build/naghi-${APP_VERSION}-release.apk | head -3
+          stat -c 'APK size %s bytes %n' build/naghi-${APP_VERSION}-release.apk
+          $BT/aapt dump badging build/naghi-${APP_VERSION}-release.apk | grep -E "package|uses-permission|sdkVersion" || true
+          $BT/aapt dump xmltree build/naghi-${APP_VERSION}-release.apk AndroidManifest.xml | grep -E "plugin.v2" || true
           rm -f $HOME/release.keystore
 
       - name: Upload release APK
-        if: hashFiles('build/naghi-1.0.0-release.apk') != ''
+        if: hashFiles('build/naghi-*-release.apk') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: naghi-1.0.0-release-apk
-          path: build/naghi-1.0.0-release.apk
+          name: naghi-${{ env.APP_VERSION }}-release-apk
+          path: build/naghi-${{ env.APP_VERSION }}-release.apk

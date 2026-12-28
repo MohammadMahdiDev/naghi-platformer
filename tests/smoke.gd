@@ -4385,6 +4385,8 @@ func _shop_checks() -> void:
 		await _wait(0.3)
 		var sp: Node = menu.find_child("ShopPanel", true, false)
 		_check(sp != null, "shop: screen did not open")
+		await _wait(0.35)
+		_check(not Game.banner_wanted, "ads: banner wanted while the shop covers the menu")
 		if sp:
 			Game.tickets = 0
 			Game.wallet = 9999
@@ -4550,8 +4552,8 @@ func _rewards_checks() -> void:
 	_check(r == ["", "", "limit"] and Game.ads_total_left() == 0, "ads: global cap of %d broken (%s, left %d)" % [Game.AD_DAY_CAP, str(r), Game.ads_total_left()])
 	Game.watch_ad_for_item("everyday_green", func(x): r.append(x))
 	_check(r[-1] == "limit" and int(Game.ad_items.everyday_green) == 1, "ads: ad outfit past the global cap")
-	# interstitial: off by default; rules with the switch on
-	_check(not Game.INTERSTITIAL_ENABLED, "interstitial must ship switched off")
+	# interstitial: v1.1 ships switched on; every rule still holds
+	_check(Game.INTERSTITIAL_ENABLED, "interstitial must ship switched on (v1.1, owner's ruling)")
 	Game.full_version = false
 	Game.sessions = 3
 	Game.completions = 3
@@ -4559,7 +4561,6 @@ func _rewards_checks() -> void:
 	Game.current_level = Game.id_at(9)   # world 2
 	Game.now_override = 10000.0
 	Game.last_interstitial = 0.0
-	_check(not Game.interstitial_due(), "interstitial: shown while switched off")
 	Game.interstitial_force = true
 	_check(Game.interstitial_due(), "interstitial: not due on the 3rd win in world 2")
 	Game.completions = 4
@@ -4606,7 +4607,7 @@ func _rewards_checks() -> void:
 		Game.buy_tickets(sku, func(x): pr.append(x))
 	_check(pr.size() == 3 and pr[0] == "" and pr[1] == "" and pr[2] != "" and Game.tickets == 20 and not Game.TICKET_PACKS.has("tickets_40"), "store: ticket packs %s -> %d" % [str(pr), Game.tickets])
 	_check(Game.TICKET_PACKS.tickets_5[1] == 9000 and Game.TICKET_PACKS.tickets_15[1] == 19000 and Game.FULL_PRICE_TOMAN == 49000, "store: prices")
-	_check(str(ProjectSettings.get_setting("application/config/version", "")) == "1.0.0", "version: want 1.0.0 in the menu label")
+	_check(str(ProjectSettings.get_setting("application/config/version", "")) == "1.1.0", "version: want 1.1.0 in the menu label")
 	var _gd = preload("res://scripts/gadget.gd")
 	_check(_gd.BEE_R == 85.0 and _gd.ICE_SHAKE == 0.5, "gadget: bee radius 85 / icicle shake 0.5")
 	_check(Game.WORLD_TICKET_COST == 3 and Game.FREE_WORLDS == 3, "store: world unlock must stay 3 tickets, 3 free worlds")
@@ -5621,7 +5622,7 @@ func _level51_checks() -> void:
 
 
 ## v1.0 festival screenshots (1280x720, --shots only). Taken first, before the long check run, so
-## CI's screenshot time limit never cuts them: the menu (version 1.0.0), the level 51 boar boss,
+## CI's screenshot time limit never cuts them: the menu (version 1.1.0), the level 51 boar boss,
 ## Golestan bees, Nowruz petals, a balloon ride, swimming, a meteor ring (+ icicles as a spare).
 func _festival_shots() -> void:
 	await _wait(0.9)
@@ -5746,18 +5747,84 @@ func _btn_text(root: Node, nm: String) -> String:
 func _driver_config_checks() -> void:
 	var D = preload("res://scripts/store/drivers.gd")
 	var shipped: Dictionary = D.read_config()
-	_check(shipped.rsa == "" and shipped.ad_app == "" and shipped.ad_rewarded == "", "drivers: store_config.cfg in the repo is not empty")
-	_check(D.store_state(shipped) == "empty_config" and D.ads_state(shipped) == "empty_config", "drivers: empty config state wrong")
+	# v1.1: the repo config carries every owner value (2026-12-28): Bazaar RSA key, Adivery App ID + 4 placements
+	_check(shipped.ad_rewarded == "5279c38d-c713-49d3-bc5d-5fdcf7c7b478" and shipped.ad_interstitial == "52b3a40d-f6a5-43c6-aef4-89436998ab27" and shipped.ad_app_open == "58e6f1e6-1604-4f76-9fa2-bab1c975ce84" and shipped.ad_banner == "674233ad-a7ba-4fc3-9ead-60a6bf65cc67", "drivers: Adivery placements in store_config.cfg wrong: %s" % str(shipped))
+	_check(str(shipped.rsa).begins_with("MIHNMA0GCSqGSIb3DQEB") and str(shipped.rsa).ends_with("ECAwEAAQ==") and Marshalls.base64_to_raw(str(shipped.rsa)).size() == 208 and not " " in str(shipped.rsa), "drivers: Bazaar RSA key in store_config.cfg wrong")
+	_check(shipped.ad_app == "535c7add-d78d-4192-96c0-cc218ff6339c", "drivers: Adivery App ID in store_config.cfg wrong")
+	_check(D.ads_state(shipped) == "no_plugin" and D.ads_state(shipped, true) == "ready", "drivers: ads state with the full config: %s" % D.ads_state(shipped))
+	var no_app := shipped.duplicate()
+	no_app.ad_app = ""
+	_check(D.ads_state(no_app, true) == "empty_config", "drivers: ads with an empty App ID must stay fake")
+	# headless / desktop: no plugin singleton, so the filled RSA key still gives the fake store
+	_check(not Engine.has_singleton(D.POOLAKEY_SINGLETON) and not Engine.has_singleton(D.ADIVERY_SINGLETON), "drivers: plugin singleton in a headless run?")
+	_check(D.store_state(shipped) == "no_plugin" and D.store_state(shipped, true) == "ready", "drivers: store state with the RSA key: %s" % D.store_state(shipped))
 	var missing: Dictionary = D.read_config("res://no_such_config.cfg")
-	_check(D.store_state(missing) == "empty_config", "drivers: missing config not empty")
-	var filled := {"rsa": "MIIB-test", "ad_app": "app-test", "ad_rewarded": "zone-test"}
+	_check(D.store_state(missing) == "empty_config" and D.ads_state(missing) == "empty_config" and missing.ad_banner == "", "drivers: missing config not empty")
+	var filled := {"rsa": "MIIB-test", "ad_app": "app-test", "ad_rewarded": "zone-test", "ad_interstitial": "", "ad_app_open": "", "ad_banner": ""}
 	_check(D.store_state(filled) == "no_plugin" and D.ads_state(filled) == "no_plugin", "drivers: filled config without plugin: %s %s" % [D.store_state(filled), D.ads_state(filled)])
-	var s1 = D.make_store(shipped)
-	var a1 = D.make_ads(shipped)
-	_check(s1 != null and s1.has_method("purchase") and s1.has_method("consume") and s1.has_method("owned_skus") and s1.has_method("price_of") and a1 != null and a1.has_method("show_rewarded"), "drivers: empty config gave no fake driver")
+	_check(D.store_state(filled, true) == "ready" and D.ads_state(filled, true) == "ready", "drivers: filled config with plugin not ready")
+	var no_rew := filled.duplicate()
+	no_rew.ad_rewarded = ""
+	_check(D.ads_state(no_rew, true) == "empty_config", "drivers: ads without a rewarded placement must stay fake")
+	for cfg in [shipped, missing, filled]:
+		var s1 = D.make_store(cfg)
+		var a1 = D.make_ads(cfg)
+		_check(s1 != null and s1.get_script() == preload("res://scripts/store/fake_store.gd") and a1 != null and a1.get_script() == preload("res://scripts/store/fake_ads.gd"), "drivers: no plugin must give the fake drivers")
+		_check(s1.has_method("purchase") and s1.has_method("consume") and s1.has_method("owned_skus") and s1.has_method("price_of") and a1.has_method("show_rewarded") and a1.has_method("show_interstitial") and a1.has_method("set_banner_visible") and a1.has_method("set_app_open_enabled"), "drivers: fake driver interface incomplete")
+	# the real drivers have the same interface (built without a plugin they stay idle and answer "unavailable")
+	var rs = preload("res://scripts/store/poolakey_store.gd").new("MIIB-test")
+	_check(rs.has_method("purchase") and rs.has_method("consume") and rs.has_method("owned_skus") and rs.has_method("price_of") and rs.price_of(Game.FULL_SKU) == "" and rs.owned_skus().is_empty(), "drivers: poolakey driver interface")
+	var rr := []
+	rs.purchase(Game.FULL_SKU, func(x): rr.append(x))
+	rs.consume("tickets_5", func(x): rr.append(x))
+	var ra = preload("res://scripts/store/adivery_ads.gd").new(filled)
+	_check(ra.has_method("show_rewarded") and ra.has_method("show_interstitial") and ra.has_method("set_banner_visible") and ra.has_method("set_app_open_enabled"), "drivers: adivery driver interface")
+	ra.show_rewarded(func(x): rr.append(x))
+	ra.show_interstitial(func(x): rr.append(x))
+	_check(rr == ["unavailable", "not_owned", "unavailable", "unavailable"], "drivers: idle real drivers must refuse: %s" % str(rr))
 	_check(Game.store != null and Game.store.get_script() == preload("res://scripts/store/fake_store.gd"), "drivers: Game.store is not the fake driver")
-	_check(not Game.INTERSTITIAL_ENABLED, "drivers: interstitial turned on")
+	_check(Game.ads != null and Game.ads.get_script() == preload("res://scripts/store/fake_ads.gd"), "drivers: Game.ads is not the fake driver")
+	_check(Game.INTERSTITIAL_ENABLED, "drivers: interstitial must be on (v1.1)")
+	_ad_rule_checks()
 	print("DRIVER CONFIG CHECKS ", "OK" if _fail == "" else "FAIL")
+
+
+## v1.1 banner + app-open rules: banner only while the menu wants it, never for full-version owners or in
+## screenshots; app-open never in the first session or for full-version owners; the fake banner adds no room.
+func _ad_rule_checks() -> void:
+	var keep := [Game.full_version, Game.sessions, Game.banner_wanted, Game.screenshot_mode]
+	Game.screenshot_mode = false
+	Game.full_version = false
+	Game.sessions = 3
+	Game._app_open_hold = 0
+	Game.banner_wanted = false
+	Game.set_banner_wanted(true)
+	_check(Game.ads.banner_on and Game.ads.app_open_on, "ads: banner / app-open off on the menu for a free player")
+	_check(Game.banner_reserve() == 0.0, "ads: fake banner must not take room")
+	Game.full_version = true
+	Game._apply_ad_rules()
+	_check(not Game.ads.banner_on and not Game.ads.app_open_on, "ads: banner / app-open for a full-version owner")
+	Game.full_version = false
+	Game.sessions = 1
+	Game._apply_ad_rules()
+	_check(Game.ads.banner_on and not Game.ads.app_open_on, "ads: app-open in the first session")
+	Game.sessions = 3
+	Game.screenshot_mode = true
+	Game._apply_ad_rules()
+	_check(not Game.ads.banner_on, "ads: banner in screenshot mode")
+	Game.screenshot_mode = false
+	Game.set_banner_wanted(false)
+	_check(not Game.ads.banner_on and Game.ads.app_open_on, "ads: banner outside the menu")
+	Game._hold_app_open(true)
+	_check(not Game.ads.app_open_on, "ads: app-open while Bazaar's payment screen is open")
+	Game._app_open_hold = 0
+	Game._apply_ad_rules()
+	Game.full_version = keep[0]
+	Game.sessions = keep[1]
+	Game.screenshot_mode = keep[3]
+	Game.banner_wanted = not keep[2]
+	Game.set_banner_wanted(keep[2])
+	print("AD RULE CHECKS ", "OK" if _fail == "" else "FAIL")
 
 
 ## v1.0 ticket packs are consumed: buy tickets_5, consume, buy again (10 tickets); an unconsumed pack

@@ -20,3 +20,16 @@ func show_interstitial(done: Callable) -> void:
 		return
 	print("FAKE INTERSTITIAL shown")
 	done.call("")
+
+
+## v1.1: the banner (main menu + level select only; Game decides). Fake: nothing is drawn, the state is kept
+## so the smoke test can check the rules.
+var banner_on := false
+func set_banner_visible(on: bool) -> void:
+	banner_on = on
+
+
+## v1.1: the app-open ad on resume (Game turns it off for full-version owners and in the first session).
+var app_open_on := false
+func set_app_open_enabled(on: bool) -> void:
+	app_open_on = on

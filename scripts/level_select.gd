@@ -272,7 +272,7 @@ func _make_page(wi: int, live: bool) -> Control:
 	var dot_small := 12.0
 	var dot_sep := 18.0
 	var dots_w := dot_big + (WORLDS.size() - 1) * (dot_small + dot_sep)
-	var dots_r := Rect2((vs.x - dots_w) / 2.0, vs.y - 30.0 - dot_big, dots_w, dot_big)
+	var dots_r := Rect2((vs.x - dots_w) / 2.0, vs.y - 30.0 - dot_big - Game.banner_reserve(), dots_w, dot_big)   # v1.1: above the ad banner
 	var chev_h := 84.0
 	var chev_next_r := Rect2(vs.x - EDGE - CHEVRON_W, vs.y * 0.5 - chev_h / 2.0, CHEVRON_W, chev_h)
 	var chev_prev_r := Rect2(EDGE, vs.y * 0.5 - chev_h / 2.0, CHEVRON_W, chev_h)
