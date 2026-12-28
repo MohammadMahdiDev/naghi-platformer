@@ -11,7 +11,8 @@
 | 169 | `9029501` | first full run (gradle export, RSA filled, App ID empty) | ✅ success. Smoke OK, gradle export OK, both plugins in the manifest (`plugin.v2.GodotAdivery`, `plugin.v2.GodotPoolakey`), versionCode 20 / 1.1.0, minSdk 24, permissions INTERNET, ACCESS_NETWORK_STATE, VIBRATE, PAY_THROUGH_BAZAAR, AD_ID. **But APK too big:** release 148,982,319 B, debug 161,899,645 B (native libs stored uncompressed by the gradle template: 125 MB). |
 | 170 | `c275780` | App ID filled + handoff | cancelled (superseded by the size fix) |
 | 171 | `b4d1f1d` | `gradle_build/compress_native_libraries=true` | running; expected release ≈ 67–70 MB (1.0.0 was 64,845,877 B) |
-| 172 | (this push) | no app-open ad right after a rewarded/interstitial ad or Bazaar's payment screen | starts on push |
+| 172 | `1eb1091` | no app-open ad right after a full-screen ad or the payment screen | cancelled (superseded by 173) |
+| 173 | (this push) | Poolakey: a consume asked while disconnected runs after reconnect | final candidate, starts on push |
 
 Check: `GET https://api.github.com/repos/MohammadMahdiDev/naghi-platformer/actions/runs?branch=ads-iap`
 

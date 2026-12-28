@@ -65,6 +65,7 @@ func _on_connected() -> void:
 	connected = true
 	_s.get_purchased_products()
 	_s.get_in_app_sku_details(_skus())
+	_next_consume()   # a consume asked for while Bazaar was not connected
 
 
 func _on_disconnected(msg: String) -> void:
